@@ -9,6 +9,8 @@ const state = {
   fitZoom: 1,
   panX: 0,
   panY: 0,
+  folderOpen: false,
+  slideshow: null,
   print: {
     orientation: "portrait",
     mode: "normal",
@@ -22,6 +24,7 @@ const els = {
   filePicker: document.querySelector("#filePicker"),
   openFilesBtn: document.querySelector("#openFilesBtn"),
   openFolderBtn: document.querySelector("#openFolderBtn"),
+  slideshowBtn: document.querySelector("#slideshowBtn"),
   installBtn: document.querySelector("#installBtn"),
   emptyOpenFilesBtn: document.querySelector("#emptyOpenFilesBtn"),
   emptyOpenFolderBtn: document.querySelector("#emptyOpenFolderBtn"),
@@ -73,11 +76,24 @@ const els = {
   batchRenameBtn: document.querySelector("#batchRenameBtn"),
   statusLine: document.querySelector("#statusLine"),
   appVersion: document.querySelector("#appVersion"),
+  slideshowDialog: document.querySelector("#slideshowDialog"),
+  slideshowDuration: document.querySelector("#slideshowDuration"),
+  slideshowTransition: document.querySelector("#slideshowTransition"),
+  slideshowLoop: document.querySelector("#slideshowLoop"),
+  slideshowShuffle: document.querySelector("#slideshowShuffle"),
+  startSlideshowBtn: document.querySelector("#startSlideshowBtn"),
+  slideshow: document.querySelector("#slideshow"),
+  slideshowImage: document.querySelector("#slideshowImage"),
+  slideshowCaption: document.querySelector("#slideshowCaption"),
+  slideshowPrevBtn: document.querySelector("#slideshowPrevBtn"),
+  slideshowPauseBtn: document.querySelector("#slideshowPauseBtn"),
+  slideshowNextBtn: document.querySelector("#slideshowNextBtn"),
+  closeSlideshowBtn: document.querySelector("#closeSlideshowBtn"),
 };
 
 const imageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "image/svg+xml"]);
 let deferredInstallPrompt = null;
-const appVersion = "2.0.10";
+const appVersion = "2.0.11";
 const minZoom = 0.25;
 const maxZoom = 4;
 
@@ -117,9 +133,10 @@ function clearImages() {
   state.index = -1;
 }
 
-function setImages(images, sourceName = "") {
+function setImages(images, sourceName = "", folderOpen = false) {
   clearImages();
   state.images = images.sort(naturalSort);
+  state.folderOpen = folderOpen;
   state.index = images.length ? 0 : -1;
   state.rotation = 0;
   state.zoom = 1;
@@ -295,7 +312,7 @@ function selectImage(index) {
 
 async function openFiles(files) {
   const images = [...files].filter((file) => file.type.startsWith("image/") || imageTypes.has(file.type));
-  setImages(images.map((file) => imageFromFile(file)));
+  setImages(images.map((file) => imageFromFile(file)), "", false);
   setStatus(images.length ? "התמונות נטענו" : "לא נמצאו קבצי תמונה");
 }
 
@@ -307,7 +324,7 @@ async function openFileHandles(handles) {
       images.push(imageFromFile(file, handle));
     }
   }
-  setImages(images);
+  setImages(images, "", false);
   setStatus(images.length ? "התמונות נפתחו מהמערכת" : "לא נמצאו קבצי תמונה");
 }
 
@@ -315,7 +332,7 @@ async function openFolder() {
   if (!("showDirectoryPicker" in window)) {
     setStatus("פתיחת תיקייה נתמכת בעיקר בכרום וב-Edge. אפשר לבחור כמה תמונות ידנית.");
     els.filePicker.click();
-    return;
+    return false;
   }
 
   try {
@@ -328,11 +345,126 @@ async function openFolder() {
         images.push(imageFromFile(file, entry, dir));
       }
     }
-    setImages(images, dir.name);
+    setImages(images, dir.name, true);
     setStatus(images.length ? "התיקייה נטענה" : "לא נמצאו תמונות בתיקייה");
+    return images.length > 0;
   } catch (error) {
     if (error.name !== "AbortError") setStatus("לא הצלחתי לפתוח את התיקייה");
+    return false;
   }
+}
+
+function shuffledIndices() {
+  const order = state.images.map((_, index) => index);
+  for (let index = order.length - 1; index > 0; index -= 1) {
+    const other = Math.floor(Math.random() * (index + 1));
+    [order[index], order[other]] = [order[other], order[index]];
+  }
+  return order;
+}
+
+async function openSlideshowSettings() {
+  if (!state.folderOpen) {
+    setStatus("בחרו תיקייה להצגת שקופיות");
+    const opened = await openFolder();
+    if (!opened) return;
+  }
+  if (!state.images.length) return;
+  els.slideshowDialog.showModal();
+}
+
+function currentSlideshowImage() {
+  if (!state.slideshow) return null;
+  return state.images[state.slideshow.order[state.slideshow.position]] ?? null;
+}
+
+function renderSlideshow() {
+  const image = currentSlideshowImage();
+  if (!image) return;
+  els.slideshowImage.src = image.url;
+  els.slideshowImage.alt = image.name;
+  els.slideshowImage.style.setProperty("--rotation", `${image.rotation ?? 0}deg`);
+  els.slideshowCaption.textContent = `${state.slideshow.position + 1} / ${state.slideshow.order.length} · ${image.name}`;
+  els.slideshow.classList.toggle("with-fade", state.slideshow.transition === "fade");
+  if (state.slideshow.transition === "fade") {
+    els.slideshowImage.classList.remove("slide-in");
+    void els.slideshowImage.offsetWidth;
+    els.slideshowImage.classList.add("slide-in");
+  }
+}
+
+function clearSlideshowTimer() {
+  if (state.slideshow?.timer) window.clearTimeout(state.slideshow.timer);
+  if (state.slideshow) state.slideshow.timer = null;
+}
+
+function scheduleSlideshow() {
+  clearSlideshowTimer();
+  if (!state.slideshow || state.slideshow.paused || state.slideshow.order.length < 2) return;
+  state.slideshow.timer = window.setTimeout(() => moveSlideshow(1, true), state.slideshow.duration * 1000);
+}
+
+function updateSlideshowPauseButton() {
+  if (!state.slideshow) return;
+  els.slideshowPauseBtn.textContent = state.slideshow.paused ? "▶" : "Ⅱ";
+  els.slideshowPauseBtn.setAttribute("aria-label", state.slideshow.paused ? "המשך מצגת" : "השהה מצגת");
+  els.slideshowPauseBtn.title = state.slideshow.paused ? "המשך" : "השהה";
+}
+
+function moveSlideshow(direction, automatic = false) {
+  if (!state.slideshow) return;
+  const next = state.slideshow.position + direction;
+  if (next >= 0 && next < state.slideshow.order.length) {
+    state.slideshow.position = next;
+  } else if (state.slideshow.loop) {
+    state.slideshow.position = direction > 0 ? 0 : state.slideshow.order.length - 1;
+  } else {
+    if (automatic) {
+      state.slideshow.paused = true;
+      updateSlideshowPauseButton();
+    }
+    clearSlideshowTimer();
+    return;
+  }
+  renderSlideshow();
+  scheduleSlideshow();
+}
+
+function toggleSlideshowPause() {
+  if (!state.slideshow) return;
+  state.slideshow.paused = !state.slideshow.paused;
+  updateSlideshowPauseButton();
+  scheduleSlideshow();
+}
+
+function startSlideshow() {
+  if (!state.images.length) return;
+  const order = els.slideshowShuffle.checked ? shuffledIndices() : state.images.map((_, index) => index);
+  const activePosition = order.indexOf(state.index);
+  state.slideshow = {
+    order,
+    position: activePosition >= 0 ? activePosition : 0,
+    duration: Number(els.slideshowDuration.value) || 3,
+    transition: els.slideshowTransition.value,
+    loop: els.slideshowLoop.checked,
+    paused: false,
+    timer: null,
+  };
+  els.slideshowDialog.close();
+  els.slideshow.hidden = false;
+  updateSlideshowPauseButton();
+  renderSlideshow();
+  scheduleSlideshow();
+  if (els.slideshow.requestFullscreen) els.slideshow.requestFullscreen().catch(() => {});
+}
+
+function closeSlideshow() {
+  if (!state.slideshow) return;
+  clearSlideshowTimer();
+  state.slideshow = null;
+  els.slideshow.hidden = true;
+  els.slideshowImage.removeAttribute("src");
+  if (document.fullscreenElement === els.slideshow) document.exitFullscreen().catch(() => {});
 }
 
 function rotate(delta) {
@@ -906,6 +1038,12 @@ function bindEvents() {
   els.filePicker.addEventListener("change", (event) => openFiles(event.target.files));
   els.openFolderBtn.addEventListener("click", openFolder);
   els.emptyOpenFolderBtn.addEventListener("click", openFolder);
+  els.slideshowBtn.addEventListener("click", openSlideshowSettings);
+  els.startSlideshowBtn.addEventListener("click", startSlideshow);
+  els.closeSlideshowBtn.addEventListener("click", closeSlideshow);
+  els.slideshowPrevBtn.addEventListener("click", () => moveSlideshow(-1));
+  els.slideshowNextBtn.addEventListener("click", () => moveSlideshow(1));
+  els.slideshowPauseBtn.addEventListener("click", toggleSlideshowPause);
   els.prevBtn.addEventListener("click", () => selectImage(state.index - 1));
   els.nextBtn.addEventListener("click", () => selectImage(state.index + 1));
   els.toggleToolsBtn.addEventListener("click", () => togglePanel("tools"));
@@ -1005,6 +1143,16 @@ function bindEvents() {
   });
 
   window.addEventListener("keydown", (event) => {
+    if (state.slideshow) {
+      if (event.key === "Escape") closeSlideshow();
+      if (event.key === "ArrowLeft") moveSlideshow(1);
+      if (event.key === "ArrowRight") moveSlideshow(-1);
+      if (event.key === " " || event.key === "Spacebar") {
+        event.preventDefault();
+        toggleSlideshowPause();
+      }
+      return;
+    }
     if (event.target instanceof HTMLInputElement) return;
     if (event.target instanceof HTMLSelectElement) return;
     if (event.key === "ArrowLeft") selectImage(state.index + 1);
