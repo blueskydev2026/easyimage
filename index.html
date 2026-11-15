@@ -208,44 +208,33 @@
       </form>
     </dialog>
 
-    <dialog class="slideshow-dialog" id="slideshowDialog" aria-labelledby="slideshowDialogTitle">
-      <form method="dialog" class="slideshow-settings-panel">
-        <div class="print-head">
-          <div>
-            <h2 id="slideshowDialogTitle">הצגת שקופיות</h2>
-            <p>הגדירו את המצגת לפני ההפעלה.</p>
-          </div>
-          <button class="icon-btn" value="cancel" type="submit" aria-label="סגור">×</button>
-        </div>
-        <label class="field">
-          <span>משך זמן לכל תמונה</span>
-          <select id="slideshowDuration">
-            <option value="2">2 שניות</option>
-            <option value="3" selected>3 שניות</option>
-            <option value="5">5 שניות</option>
-            <option value="10">10 שניות</option>
-          </select>
-        </label>
-        <label class="field">
-          <span>אפקט מעבר</span>
-          <select id="slideshowTransition">
-            <option value="none" selected>ללא</option>
-            <option value="fade">עמעום</option>
-          </select>
-        </label>
-        <label class="check-field"><input id="slideshowLoop" type="checkbox"> חזור שוב</label>
-        <label class="check-field"><input id="slideshowShuffle" type="checkbox"> סדר אקראי</label>
-        <div class="print-actions">
-          <button class="soft-btn" value="cancel" type="submit">ביטול</button>
-          <button class="primary-btn" id="startSlideshowBtn" type="button">התחל מצגת</button>
-        </div>
-      </form>
-    </dialog>
-
     <section class="slideshow" id="slideshow" hidden aria-label="הצגת שקופיות" aria-live="polite">
       <img id="slideshowImage" alt="">
       <div class="slideshow-bar">
         <span id="slideshowCaption"></span>
+        <div class="slideshow-settings" aria-label="הגדרות המצגת">
+          <label>משך
+            <select id="slideshowDuration" aria-label="משך זמן לכל תמונה">
+              <option value="2">2 שנ׳</option>
+              <option value="3" selected>3 שנ׳</option>
+              <option value="5">5 שנ׳</option>
+              <option value="10">10 שנ׳</option>
+            </select>
+          </label>
+          <label>מעבר
+            <select id="slideshowTransition" aria-label="אפקט מעבר">
+              <option value="none" selected>ללא</option>
+              <option value="fade">עמעום</option>
+              <option value="slide-left">גלישה שמאלה</option>
+              <option value="slide-right">גלישה ימינה</option>
+              <option value="zoom">התקרבות</option>
+              <option value="flip">היפוך</option>
+              <option value="cycle">מתחלף</option>
+            </select>
+          </label>
+          <label class="slideshow-check"><input id="slideshowLoop" type="checkbox"> חזור</label>
+          <label class="slideshow-check"><input id="slideshowShuffle" type="checkbox"> אקראי</label>
+        </div>
         <div class="slideshow-controls">
           <button class="icon-btn" id="slideshowPrevBtn" type="button" aria-label="תמונה קודמת" title="הקודמת">‹</button>
           <button class="icon-btn" id="slideshowPauseBtn" type="button" aria-label="השהה מצגת" title="השהה">Ⅱ</button>

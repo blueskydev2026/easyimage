@@ -76,12 +76,10 @@ const els = {
   batchRenameBtn: document.querySelector("#batchRenameBtn"),
   statusLine: document.querySelector("#statusLine"),
   appVersion: document.querySelector("#appVersion"),
-  slideshowDialog: document.querySelector("#slideshowDialog"),
   slideshowDuration: document.querySelector("#slideshowDuration"),
   slideshowTransition: document.querySelector("#slideshowTransition"),
   slideshowLoop: document.querySelector("#slideshowLoop"),
   slideshowShuffle: document.querySelector("#slideshowShuffle"),
-  startSlideshowBtn: document.querySelector("#startSlideshowBtn"),
   slideshow: document.querySelector("#slideshow"),
   slideshowImage: document.querySelector("#slideshowImage"),
   slideshowCaption: document.querySelector("#slideshowCaption"),
@@ -93,9 +91,10 @@ const els = {
 
 const imageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "image/svg+xml"]);
 let deferredInstallPrompt = null;
-const appVersion = "2.0.11";
+const appVersion = "2.0.12";
 const minZoom = 0.25;
 const maxZoom = 4;
+const slideshowEffects = ["fade", "slide-left", "slide-right", "zoom", "flip"];
 
 function setStatus(message) {
   els.statusLine.textContent = message;
@@ -370,7 +369,7 @@ async function openSlideshowSettings() {
     if (!opened) return;
   }
   if (!state.images.length) return;
-  els.slideshowDialog.showModal();
+  startSlideshow();
 }
 
 function currentSlideshowImage() {
@@ -385,8 +384,11 @@ function renderSlideshow() {
   els.slideshowImage.alt = image.name;
   els.slideshowImage.style.setProperty("--rotation", `${image.rotation ?? 0}deg`);
   els.slideshowCaption.textContent = `${state.slideshow.position + 1} / ${state.slideshow.order.length} · ${image.name}`;
-  els.slideshow.classList.toggle("with-fade", state.slideshow.transition === "fade");
-  if (state.slideshow.transition === "fade") {
+  const effect = state.slideshow.transition === "cycle"
+    ? slideshowEffects[state.slideshow.effectIndex++ % slideshowEffects.length]
+    : state.slideshow.transition;
+  els.slideshow.dataset.effect = effect;
+  if (effect !== "none") {
     els.slideshowImage.classList.remove("slide-in");
     void els.slideshowImage.offsetWidth;
     els.slideshowImage.classList.add("slide-in");
@@ -437,6 +439,21 @@ function toggleSlideshowPause() {
   scheduleSlideshow();
 }
 
+function updateSlideshowSettings() {
+  if (!state.slideshow) return;
+  const currentImageIndex = state.slideshow.order[state.slideshow.position];
+  const shuffle = els.slideshowShuffle.checked;
+  if (shuffle !== state.slideshow.shuffle) {
+    state.slideshow.order = shuffle ? shuffledIndices() : state.images.map((_, index) => index);
+    state.slideshow.position = Math.max(0, state.slideshow.order.indexOf(currentImageIndex));
+    state.slideshow.shuffle = shuffle;
+  }
+  state.slideshow.duration = Number(els.slideshowDuration.value) || 3;
+  state.slideshow.transition = els.slideshowTransition.value;
+  state.slideshow.loop = els.slideshowLoop.checked;
+  scheduleSlideshow();
+}
+
 function startSlideshow() {
   if (!state.images.length) return;
   const order = els.slideshowShuffle.checked ? shuffledIndices() : state.images.map((_, index) => index);
@@ -446,11 +463,12 @@ function startSlideshow() {
     position: activePosition >= 0 ? activePosition : 0,
     duration: Number(els.slideshowDuration.value) || 3,
     transition: els.slideshowTransition.value,
+    effectIndex: 0,
     loop: els.slideshowLoop.checked,
+    shuffle: els.slideshowShuffle.checked,
     paused: false,
     timer: null,
   };
-  els.slideshowDialog.close();
   els.slideshow.hidden = false;
   updateSlideshowPauseButton();
   renderSlideshow();
@@ -1039,11 +1057,12 @@ function bindEvents() {
   els.openFolderBtn.addEventListener("click", openFolder);
   els.emptyOpenFolderBtn.addEventListener("click", openFolder);
   els.slideshowBtn.addEventListener("click", openSlideshowSettings);
-  els.startSlideshowBtn.addEventListener("click", startSlideshow);
   els.closeSlideshowBtn.addEventListener("click", closeSlideshow);
   els.slideshowPrevBtn.addEventListener("click", () => moveSlideshow(-1));
   els.slideshowNextBtn.addEventListener("click", () => moveSlideshow(1));
   els.slideshowPauseBtn.addEventListener("click", toggleSlideshowPause);
+  [els.slideshowDuration, els.slideshowTransition, els.slideshowLoop, els.slideshowShuffle]
+    .forEach((control) => control.addEventListener("change", updateSlideshowSettings));
   els.prevBtn.addEventListener("click", () => selectImage(state.index - 1));
   els.nextBtn.addEventListener("click", () => selectImage(state.index + 1));
   els.toggleToolsBtn.addEventListener("click", () => togglePanel("tools"));

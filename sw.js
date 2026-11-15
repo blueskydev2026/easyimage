@@ -1,4 +1,4 @@
-const CACHE = "flow-gallery-v2.0.11-slideshow";
+const CACHE = "flow-gallery-v2.0.12-slideshow-toolbar";
 const ASSETS = [
   "./",
   "./index.html",
