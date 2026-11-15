@@ -91,10 +91,12 @@ const els = {
 
 const imageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "image/svg+xml"]);
 let deferredInstallPrompt = null;
-const appVersion = "2.0.13";
+const appVersion = "2.0.14";
 const minZoom = 0.25;
 const maxZoom = 4;
 const slideshowEffects = ["fade", "slide-left", "slide-right", "zoom", "flip"];
+let thumbObserver = null;
+let thumbGeneration = 0;
 
 function setStatus(message) {
   els.statusLine.textContent = message;
@@ -128,6 +130,9 @@ function imageFromFile(file, handle = null, dirHandle = null) {
 }
 
 function clearImages() {
+  thumbGeneration += 1;
+  thumbObserver?.disconnect();
+  thumbObserver = null;
   state.images.forEach((image) => { URL.revokeObjectURL(image.url); if (image.thumbUrl) URL.revokeObjectURL(image.thumbUrl); });
   state.images = [];
   state.index = -1;
@@ -178,8 +183,12 @@ function closePanels() {
 }
 
 function renderThumbs() {
+  thumbGeneration += 1;
+  const generation = thumbGeneration;
+  thumbObserver?.disconnect();
   els.thumbs.replaceChildren();
   const fragment = document.createDocumentFragment();
+  const visibleThumbs = new Set();
   state.images.forEach((image, index) => {
     const button = document.createElement("button");
     button.className = `thumb${index === state.index ? " active" : ""}`;
@@ -191,27 +200,38 @@ function renderThumbs() {
     const thumb = document.createElement("img");
     thumb.loading = "lazy";
     thumb.decoding = "async";
-    thumb.src = image.thumbUrl ?? image.url;
+    if (index === state.index || image.thumbUrl || image.file.size < 2 * 1024 * 1024) thumb.src = image.thumbUrl ?? image.url;
+    else thumb.dataset.imageIndex = String(index);
     thumb.alt = "";
     button.append(thumb);
     fragment.append(button);
+    visibleThumbs.add(button);
   });
   els.thumbs.append(fragment);
-  // Generate only compact previews for large sources; leave decoding off the UI thread.
-  const pending = state.images.filter((image) => !image.thumbUrl);
-  const generate = async () => {
-    for (const image of pending) {
-      if (image.file.size < 2 * 1024 * 1024) continue;
-      try {
-        const bitmap = await createImageBitmap(image.file, { resizeWidth: 320, resizeHeight: 240, resizeQuality: "medium" });
+  thumbObserver = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const index = Number(entry.target.dataset.imageIndex);
+      const image = state.images[index];
+      const img = entry.target.querySelector("img");
+      if (!image || !img) continue;
+      thumbObserver.unobserve(entry.target);
+      if (image.thumbUrl) { img.src = image.thumbUrl; continue; }
+      if (image.file.size < 2 * 1024 * 1024 || image.generatingThumb) { img.src = image.url; continue; }
+      const jobGeneration = generation;
+      image.generatingThumb = true;
+      createImageBitmap(image.file, { resizeWidth: 320, resizeHeight: 240, resizeQuality: "medium" }).then(async (bitmap) => {
+        if (jobGeneration !== thumbGeneration) { bitmap.close(); return; }
         const canvas = document.createElement("canvas"); canvas.width = bitmap.width; canvas.height = bitmap.height;
         canvas.getContext("2d").drawImage(bitmap, 0, 0); bitmap.close();
         const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", .78));
-        if (blob) image.thumbUrl = URL.createObjectURL(blob);
-      } catch { /* Keep the original as a fallback. */ }
+        if (!blob || jobGeneration !== thumbGeneration) return;
+        image.thumbUrl = URL.createObjectURL(blob);
+        img.src = image.thumbUrl;
+      }).catch(() => { if (jobGeneration === thumbGeneration) img.src = image.url; }).finally(() => { image.generatingThumb = false; });
     }
-  };
-  if (pending.length) requestIdleCallback?.(generate) ?? setTimeout(generate, 0);
+  }, { root: els.thumbs, rootMargin: "240px" });
+  els.thumbs.querySelectorAll("[data-image-index]").forEach((button) => thumbObserver.observe(button));
 }
 
 function renderViewer() {
