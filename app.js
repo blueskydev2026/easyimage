@@ -91,7 +91,7 @@ const els = {
 
 const imageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "image/svg+xml"]);
 let deferredInstallPrompt = null;
-const appVersion = "2.0.12";
+const appVersion = "2.0.13";
 const minZoom = 0.25;
 const maxZoom = 4;
 const slideshowEffects = ["fade", "slide-left", "slide-right", "zoom", "flip"];
@@ -122,12 +122,13 @@ function imageFromFile(file, handle = null, dirHandle = null) {
     dirHandle,
     name: file.name,
     url: URL.createObjectURL(file),
+    thumbUrl: null,
     rotation: 0,
   };
 }
 
 function clearImages() {
-  state.images.forEach((image) => URL.revokeObjectURL(image.url));
+  state.images.forEach((image) => { URL.revokeObjectURL(image.url); if (image.thumbUrl) URL.revokeObjectURL(image.thumbUrl); });
   state.images = [];
   state.index = -1;
 }
@@ -178,6 +179,7 @@ function closePanels() {
 
 function renderThumbs() {
   els.thumbs.replaceChildren();
+  const fragment = document.createDocumentFragment();
   state.images.forEach((image, index) => {
     const button = document.createElement("button");
     button.className = `thumb${index === state.index ? " active" : ""}`;
@@ -187,11 +189,29 @@ function renderThumbs() {
     button.addEventListener("click", () => selectImage(index));
 
     const thumb = document.createElement("img");
-    thumb.src = image.url;
+    thumb.loading = "lazy";
+    thumb.decoding = "async";
+    thumb.src = image.thumbUrl ?? image.url;
     thumb.alt = "";
     button.append(thumb);
-    els.thumbs.append(button);
+    fragment.append(button);
   });
+  els.thumbs.append(fragment);
+  // Generate only compact previews for large sources; leave decoding off the UI thread.
+  const pending = state.images.filter((image) => !image.thumbUrl);
+  const generate = async () => {
+    for (const image of pending) {
+      if (image.file.size < 2 * 1024 * 1024) continue;
+      try {
+        const bitmap = await createImageBitmap(image.file, { resizeWidth: 320, resizeHeight: 240, resizeQuality: "medium" });
+        const canvas = document.createElement("canvas"); canvas.width = bitmap.width; canvas.height = bitmap.height;
+        canvas.getContext("2d").drawImage(bitmap, 0, 0); bitmap.close();
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", .78));
+        if (blob) image.thumbUrl = URL.createObjectURL(blob);
+      } catch { /* Keep the original as a fallback. */ }
+    }
+  };
+  if (pending.length) requestIdleCallback?.(generate) ?? setTimeout(generate, 0);
 }
 
 function renderViewer() {
