@@ -95,7 +95,7 @@ const els = {
 
 const imageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "image/svg+xml"]);
 let deferredInstallPrompt = null;
-const appVersion = "2.0.17";
+const appVersion = "2.0.19";
 const minZoom = 0.25;
 const maxZoom = 4;
 const slideshowEffects = ["fade", "slide-left", "slide-right", "zoom", "flip"];
@@ -187,13 +187,13 @@ async function importSelectionFile(file) {
 function toggleFavorite(image) { if (!image) return; const key=imageKey(image); isFavorite(image) ? state.favorites.delete(key) : state.favorites.add(key); saveFavorites(); }
 function renderFavoriteControls() {
   const image=activeImage(); const btn=els.favoriteBtn;
-  btn.hidden=!image; btn.textContent=image&&isFavorite(image)?"♥":"♡"; btn.setAttribute("aria-label",image&&isFavorite(image)?"הסר מהבחירה לאלבום":"הוסף לבחירה לאלבום");
-  els.albumCount.textContent=String(state.favorites.size);
+  btn.disabled=!image; btn.innerHTML=image&&isFavorite(image)?"♥ <span>באלבום</span>":"♡ <span>לאלבום</span>"; btn.setAttribute("aria-label",image&&isFavorite(image)?"הסר מהבחירה לאלבום":"הוסף לבחירה לאלבום");
+  els.albumCount.textContent=String(favoriteImages().length);
 }
 function openAlbum() { els.albumScreen.hidden=false; document.querySelector(".workspace").hidden=true; document.querySelector(".topbar").hidden=true; renderAlbum(); }
 function closeAlbum() { els.albumScreen.hidden=true; document.querySelector(".workspace").hidden=false; document.querySelector(".topbar").hidden=false; }
 function renderAlbum() {
-  if (!els.albumGrid) return; const images=state.images.filter(isFavorite); els.albumSummary.textContent=`${state.favorites.size} נבחרו · ${images.length} בתיקייה הפתוחה`; els.albumGrid.replaceChildren();
+  if (!els.albumGrid) return; const images=state.images.filter(isFavorite); els.albumSummary.textContent=`${images.length} תמונות נבחרו בתיקייה הפתוחה`; els.albumGrid.replaceChildren();
   images.forEach(image=>{ const key=imageKey(image); const card=document.createElement("article"); card.className="album-card"; const check=document.createElement("input"); check.type="checkbox"; check.checked=state.albumChecked.has(key); check.setAttribute("aria-label",`בחר ${image.name} לפעולה`); check.addEventListener("change",()=>{check.checked?state.albumChecked.add(key):state.albumChecked.delete(key);updateAlbumSummary();}); const img=document.createElement("img"); img.src=image.url; img.alt=image.name; const name=document.createElement("span"); name.textContent=image.name; card.append(check,img,name); els.albumGrid.append(card); }); updateAlbumSummary();
 }
 function checkedAlbumImages(){return favoriteImages().filter(i=>state.albumChecked.has(imageKey(i)));}

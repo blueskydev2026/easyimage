@@ -228,7 +228,8 @@ h1 {
 }
 
 .stage.has-image #mainImage { display: block; }
-.favorite-tool-btn { color:#fb7185; }
+.favorite-top-btn { color:#fb7185; min-width:118px; }
+.favorite-top-btn span { color:inherit; }
 .album-screen { position:fixed; inset:0; z-index:30; overflow:auto; padding:24px; background:#111827; }
 .album-head,.album-actions { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
 .album-head { margin-bottom:22px; }

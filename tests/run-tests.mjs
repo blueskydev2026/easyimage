@@ -64,8 +64,8 @@ if (!app.includes(".mode-normal .print-cell { width: 100%; height: 100%; }")) {
 if (!app.includes("image.decode")) {
   throw new Error("Print output must wait for images before printing");
 }
-if (!html.includes('id="favoriteBtn"') || !html.includes('class="favorite-tool-btn"')) {
-  throw new Error("Favorite action must be placed in the toolbar");
+if (!html.includes('id="favoriteBtn"') || !html.includes('class="soft-btn favorite-top-btn"')) {
+  throw new Error("Favorite action must be placed in the top toolbar");
 }
 for (const feature of ["albumSelectAllBtn", "albumSelectNoneBtn", "albumRemoveBtn", "checkedAlbumImages()", "writeImagesToDirectory"]) {
   if (!app.includes(feature)) throw new Error(`Missing album selection feature: ${feature}`);
