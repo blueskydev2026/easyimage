@@ -234,10 +234,24 @@ h1 {
 .album-head,.album-actions { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
 .album-head { margin-bottom:22px; }
 .album-head p { color:var(--muted); margin-top:6px; }
+.album-subtools { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:-8px 0 18px; padding:10px 12px; background:rgba(30,41,59,.72); border:1px solid var(--line); border-radius:12px; }
+.album-group-filter { display:flex; align-items:center; gap:7px; color:var(--muted); }
+.album-group-filter select { min-width:145px; }
+.album-info { margin-inline-start:auto; color:var(--muted); font-size:.9rem; }
 .album-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:14px; }
-.album-card { display:grid; gap:8px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px; min-width:0; }
-.album-card img { width:100%; height:145px; object-fit:contain; background:#0b1220; }
-.album-card span { overflow-wrap:anywhere; }
+.album-card { display:grid; gap:8px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px; min-width:0; cursor:grab; }
+.album-card.dragging { opacity:.45; }
+.album-card img { width:100%; height:145px; object-fit:contain; background:#0b1220; cursor:zoom-in; }
+.album-card-name { overflow-wrap:anywhere; }
+.album-note { width:100%; min-height:42px; resize:vertical; box-sizing:border-box; }
+.album-group-badge { color:var(--accent); }
+.album-preview-dialog { width:min(92vw,1000px); height:min(88vh,760px); padding:22px 58px; border:1px solid var(--line); border-radius:16px; background:#0b1220; color:white; display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:18px; }
+.album-preview-dialog::backdrop { background:rgba(2,6,23,.82); }
+.album-preview-dialog figure { margin:0; min-width:0; text-align:center; }
+.album-preview-dialog img { max-width:100%; max-height:72vh; object-fit:contain; }
+.album-preview-dialog figcaption { margin-top:10px; overflow-wrap:anywhere; }
+.album-preview-close { position:absolute; inset-inline-end:12px; inset-block-start:12px; }
+.album-preview-prev,.album-preview-next { position:static; }
 
 .main-zoom-control {
   width: clamp(150px, 18vw, 230px);

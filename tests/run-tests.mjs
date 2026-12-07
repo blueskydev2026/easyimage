@@ -70,6 +70,9 @@ if (!html.includes('id="favoriteBtn"') || !html.includes('class="soft-btn favori
 for (const feature of ["albumSelectAllBtn", "albumSelectNoneBtn", "albumRemoveBtn", "checkedAlbumImages()", "writeImagesToDirectory"]) {
   if (!app.includes(feature)) throw new Error(`Missing album selection feature: ${feature}`);
 }
+for (const feature of ["albumPreviewDialog", "reorderAlbumImage", "albumGroups", "albumNotes", "shareAlbum", "albumInfo"]) {
+  if (!html.includes(feature) && !app.includes(feature)) throw new Error(`Missing album enhancement: ${feature}`);
+}
 if (!app.includes("state.albumChecked.clear()") || !app.includes("selected.size")) {
   throw new Error("Album actions must operate on the checked images");
 }
