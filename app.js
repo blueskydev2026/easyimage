@@ -34,6 +34,7 @@ const els = {
   thumbs: document.querySelector("#thumbs"),
   mainImage: document.querySelector("#mainImage"),
   stage: document.querySelector("#stage"),
+  favoriteBtn: document.querySelector("#favoriteBtn"),
   cropBox: document.querySelector("#cropBox"),
   editCanvas: document.querySelector("#editCanvas"),
   prevBtn: document.querySelector("#prevBtn"),
@@ -185,8 +186,7 @@ async function importSelectionFile(file) {
 }
 function toggleFavorite(image) { if (!image) return; const key=imageKey(image); isFavorite(image) ? state.favorites.delete(key) : state.favorites.add(key); saveFavorites(); }
 function renderFavoriteControls() {
-  const image=activeImage(); let btn=document.querySelector("#favoriteBtn");
-  if (!btn) { btn=document.createElement("button"); btn.id="favoriteBtn"; btn.className="favorite-btn"; btn.type="button"; btn.addEventListener("click",()=>toggleFavorite(activeImage())); els.stage.append(btn); }
+  const image=activeImage(); const btn=els.favoriteBtn;
   btn.hidden=!image; btn.textContent=image&&isFavorite(image)?"♥":"♡"; btn.setAttribute("aria-label",image&&isFavorite(image)?"הסר מהבחירה לאלבום":"הוסף לבחירה לאלבום");
   els.albumCount.textContent=String(state.favorites.size);
 }
@@ -1155,6 +1155,7 @@ function bindEvents() {
   [els.slideshowDuration, els.slideshowTransition, els.slideshowLoop, els.slideshowShuffle]
     .forEach((control) => control.addEventListener("change", updateSlideshowSettings));
   els.prevBtn.addEventListener("click", () => selectImage(state.index - 1));
+  els.favoriteBtn.addEventListener("click", (event) => { event.preventDefault(); event.stopPropagation(); toggleFavorite(activeImage()); });
   els.nextBtn.addEventListener("click", () => selectImage(state.index + 1));
   els.toggleToolsBtn.addEventListener("click", () => togglePanel("tools"));
   els.toggleFilmstripBtn.addEventListener("click", () => togglePanel("filmstrip"));
