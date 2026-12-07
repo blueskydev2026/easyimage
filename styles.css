@@ -228,6 +228,15 @@ h1 {
 }
 
 .stage.has-image #mainImage { display: block; }
+.favorite-btn { position:absolute; z-index:4; inset:14px 14px auto auto; width:48px; height:48px; padding:0; font-size:2rem; color:#fb7185; background:rgba(15,23,42,.78); border-radius:50%; }
+.album-screen { position:fixed; inset:0; z-index:30; overflow:auto; padding:24px; background:#111827; }
+.album-head,.album-actions { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.album-head { margin-bottom:22px; }
+.album-head p { color:var(--muted); margin-top:6px; }
+.album-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:14px; }
+.album-card { display:grid; gap:8px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px; min-width:0; }
+.album-card img { width:100%; height:145px; object-fit:contain; background:#0b1220; }
+.album-card span { overflow-wrap:anywhere; }
 
 .main-zoom-control {
   width: clamp(150px, 18vw, 230px);

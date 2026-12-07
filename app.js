@@ -1,5 +1,6 @@
 const state = {
   images: [],
+  favorites: new Set(JSON.parse(localStorage.getItem("easyimage-favorites") || "[]")),
   index: -1,
   rotation: 0,
   zoom: 1,
@@ -25,6 +26,8 @@ const els = {
   openFilesBtn: document.querySelector("#openFilesBtn"),
   openFolderBtn: document.querySelector("#openFolderBtn"),
   slideshowBtn: document.querySelector("#slideshowBtn"),
+  albumBtn: document.querySelector("#albumBtn"), albumCount: document.querySelector("#albumCount"), albumScreen: document.querySelector("#albumScreen"), albumGrid: document.querySelector("#albumGrid"), albumSummary: document.querySelector("#albumSummary"), albumCloseBtn: document.querySelector("#albumCloseBtn"), albumDownloadBtn: document.querySelector("#albumDownloadBtn"), albumCopyBtn: document.querySelector("#albumCopyBtn"), albumPrintBtn: document.querySelector("#albumPrintBtn"), albumListBtn: document.querySelector("#albumListBtn"), albumFolderPicker: document.querySelector("#albumFolderPicker"),
+  albumExportSelectionBtn: document.querySelector("#albumExportSelectionBtn"), albumImportSelectionBtn: document.querySelector("#albumImportSelectionBtn"), selectionFilePicker: document.querySelector("#selectionFilePicker"),
   installBtn: document.querySelector("#installBtn"),
   emptyOpenFilesBtn: document.querySelector("#emptyOpenFilesBtn"),
   emptyOpenFolderBtn: document.querySelector("#emptyOpenFolderBtn"),
@@ -91,7 +94,7 @@ const els = {
 
 const imageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "image/svg+xml"]);
 let deferredInstallPrompt = null;
-const appVersion = "2.0.14";
+const appVersion = "2.0.15";
 const minZoom = 0.25;
 const maxZoom = 4;
 const slideshowEffects = ["fade", "slide-left", "slide-right", "zoom", "flip"];
@@ -153,11 +156,45 @@ function activeImage() {
 }
 
 function renderAll(sourceName = "") {
+  renderFavoriteControls();
   renderThumbs();
   renderViewer();
   els.collectionMeta.textContent = state.images.length
     ? `${state.images.length} תמונות${sourceName ? ` מתוך ${sourceName}` : ""}`
     : "בחרו תמונות או תיקייה כדי להתחיל";
+}
+
+function isFavorite(image) { return state.favorites.has(imageKey(image)); }
+function imageKey(image) { return `${image.file.webkitRelativePath || image.name}|${image.file.size}|${image.file.lastModified}`; }
+function saveFavorites() { localStorage.setItem("easyimage-favorites", JSON.stringify([...state.favorites])); renderFavoriteControls(); renderAlbum(); }
+function exportSelectionFile() {
+  const entries = state.images.filter(isFavorite).map(image => ({ path: image.file.webkitRelativePath || image.name, name: image.name, size: image.file.size, lastModified: image.file.lastModified }));
+  const data = { format: "easyimage-selection", version: 1, exportedAt: new Date().toISOString(), selections: entries };
+  saveBlob(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), "easyimage-selection.json");
+}
+async function importSelectionFile(file) {
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (data?.format !== "easyimage-selection" || data.version !== 1 || !Array.isArray(data.selections) || data.selections.some(item => typeof item?.path !== "string" || typeof item?.name !== "string")) throw new Error("invalid");
+    const imported = new Set(data.selections.map(item => `${item.path}|${Number(item.size) || 0}|${Number(item.lastModified) || 0}`));
+    const merge = confirm(`הקובץ מכיל ${imported.size} בחירות. אישור ימזג אותן עם הבחירות הקיימות (${state.favorites.size}); ביטול יחליף את הבחירות הקיימות.`);
+    state.favorites = merge ? new Set([...state.favorites, ...imported]) : imported;
+    saveFavorites(); setStatus(`יובאו ${imported.size} בחירות`);
+  } catch { setStatus("קובץ הבחירות לא תקין או לא נתמך"); }
+}
+function toggleFavorite(image) { if (!image) return; const key=imageKey(image); isFavorite(image) ? state.favorites.delete(key) : state.favorites.add(key); saveFavorites(); }
+function renderFavoriteControls() {
+  const image=activeImage(); let btn=document.querySelector("#favoriteBtn");
+  if (!btn) { btn=document.createElement("button"); btn.id="favoriteBtn"; btn.className="favorite-btn"; btn.type="button"; btn.addEventListener("click",()=>toggleFavorite(activeImage())); els.stage.append(btn); }
+  btn.hidden=!image; btn.textContent=image&&isFavorite(image)?"♥":"♡"; btn.setAttribute("aria-label",image&&isFavorite(image)?"הסר מהבחירה לאלבום":"הוסף לבחירה לאלבום");
+  els.albumCount.textContent=String(state.favorites.size);
+}
+function openAlbum() { els.albumScreen.hidden=false; document.querySelector(".workspace").hidden=true; document.querySelector(".topbar").hidden=true; renderAlbum(); }
+function closeAlbum() { els.albumScreen.hidden=true; document.querySelector(".workspace").hidden=false; document.querySelector(".topbar").hidden=false; }
+function renderAlbum() {
+  if (!els.albumGrid) return; const images=state.images.filter(isFavorite); els.albumSummary.textContent=`${state.favorites.size} נבחרו · ${images.length} בתיקייה הפתוחה`; els.albumGrid.replaceChildren();
+  images.forEach(image=>{ const card=document.createElement("article"); card.className="album-card"; const img=document.createElement("img"); img.src=image.url; img.alt=image.name; const name=document.createElement("span"); name.textContent=image.name; const remove=document.createElement("button"); remove.textContent="הסר"; remove.addEventListener("click",()=>toggleFavorite(image)); card.append(img,name,remove); els.albumGrid.append(card); });
 }
 
 function updatePanels() {
@@ -558,6 +595,12 @@ async function downloadActive() {
     saveBlob(blob, image.name);
   }, image.file.type || "image/png", .95);
 }
+
+function favoriteImages() { return state.images.filter(isFavorite); }
+function exportFavoriteList() { const rows=favoriteImages().map(i=>i.file.webkitRelativePath||i.name); saveBlob(new Blob(["\ufeff"+rows.join("\r\n")],{type:"text/csv;charset=utf-8"}),"album-selection.csv"); }
+async function downloadFavorites() { const images=favoriteImages(); if(!images.length)return setStatus("פתחו את התיקייה עם התמונות שנבחרו"); if(images.length===1){saveBlob(images[0].file,images[0].name);return;} if("showDirectoryPicker" in window){try{const dir=await showDirectoryPicker({mode:"readwrite"});for(const image of images){const h=await dir.getFileHandle(image.name,{create:true});const w=await h.createWritable();await w.write(image.file);await w.close();}setStatus(`${images.length} תמונות הועתקו לתיקייה`);return;}catch(e){if(e.name==="AbortError")return;}} images.forEach((image,n)=>setTimeout(()=>saveBlob(image.file,image.name),n*250));setStatus(`מתחילה הורדה של ${images.length} תמונות`); }
+async function copyFavoritesToPickedFolder(){els.albumFolderPicker.value="";setStatus("העתקה לתיקייה אינה נתמכת בבחירת תיקייה זו. בחרו הורדת תמונות והיעד ייבחר בחלון מערכת.");}
+async function printFavorites(){const images=favoriteImages();if(!images.length)return setStatus("פתחו את התיקייה עם התמונות שנבחרו");const sources=await Promise.all(images.map(i=>new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>resolve({src:reader.result,name:i.name});reader.onerror=()=>resolve(null);reader.readAsDataURL(i.file)})));const w=window.open("","_blank");if(!w)return setStatus("אפשרו חלונות קופצים כדי להדפיס");w.document.write(`<html dir="rtl"><meta charset="utf-8"><title>בחירה לאלבום</title><style>body{font-family:Arial;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}figure{margin:0;break-inside:avoid}img{width:100%;height:180px;object-fit:contain}figcaption{font-size:12px}</style>${sources.filter(Boolean).map(x=>`<figure><img src="${x.src}"><figcaption>${escapeHtml(x.name)}</figcaption></figure>`).join("")}<script>onload=()=>print()<\/script></html>`);w.document.close();}
 
 function saveBlob(blob, name) {
   const url = URL.createObjectURL(blob);
@@ -1097,6 +1140,13 @@ function bindEvents() {
   els.openFolderBtn.addEventListener("click", openFolder);
   els.emptyOpenFolderBtn.addEventListener("click", openFolder);
   els.slideshowBtn.addEventListener("click", openSlideshowSettings);
+  els.albumBtn.addEventListener("click", openAlbum); els.albumCloseBtn.addEventListener("click", closeAlbum);
+  els.albumDownloadBtn.addEventListener("click", downloadFavorites); els.albumCopyBtn.addEventListener("click",()=>els.albumFolderPicker.click());
+  els.albumFolderPicker.addEventListener("change", copyFavoritesToPickedFolder);
+  els.albumExportSelectionBtn.addEventListener("click", exportSelectionFile);
+  els.albumImportSelectionBtn.addEventListener("click", () => els.selectionFilePicker.click());
+  els.selectionFilePicker.addEventListener("change", event => { importSelectionFile(event.target.files[0]); event.target.value = ""; });
+  els.albumListBtn.addEventListener("click",exportFavoriteList); els.albumPrintBtn.addEventListener("click",printFavorites);
   els.closeSlideshowBtn.addEventListener("click", closeSlideshow);
   els.slideshowPrevBtn.addEventListener("click", () => moveSlideshow(-1));
   els.slideshowNextBtn.addEventListener("click", () => moveSlideshow(1));
@@ -1219,6 +1269,7 @@ function bindEvents() {
     if (event.key === "Escape") closePanels();
     if (event.key.toLowerCase() === "t") togglePanel("tools");
     if (event.key.toLowerCase() === "g") togglePanel("filmstrip");
+    if (event.key.toLowerCase() === "f") toggleFavorite(activeImage());
   });
 
   window.addEventListener("dragover", (event) => {

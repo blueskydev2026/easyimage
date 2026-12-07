@@ -25,6 +25,7 @@
           <button class="primary-btn" id="openFilesBtn" type="button">פתח תמונות</button>
           <button class="soft-btn" id="openFolderBtn" type="button">פתח תיקייה</button>
           <button class="soft-btn" id="slideshowBtn" type="button">הצגת שקופיות</button>
+          <button class="soft-btn" id="albumBtn" type="button">נבחרו לאלבום <span id="albumCount">0</span></button>
           <button class="soft-btn" id="quickPrintBtn" type="button">הדפסה מהירה</button>
           <button class="soft-btn" id="printOptionsBtn" type="button">אפשרויות הדפסה</button>
           <label class="main-zoom-control" id="mainZoomControl" aria-label="זום">
@@ -131,6 +132,10 @@
             <span class="app-version" id="appVersion" aria-label="גרסת האפליקציה"></span>
           </div>
         </aside>
+      </section>
+      <section class="album-screen" id="albumScreen" hidden aria-label="נבחרו לאלבום">
+        <header class="album-head"><div><h2>נבחרו לאלבום</h2><p id="albumSummary">0 תמונות נבחרו</p></div><div class="album-actions"><button class="soft-btn" id="albumExportSelectionBtn" type="button">ייצוא קובץ בחירות</button><button class="soft-btn" id="albumImportSelectionBtn" type="button">ייבוא קובץ בחירות</button><button class="soft-btn" id="albumListBtn" type="button">ייצוא רשימה</button><button class="soft-btn" id="albumPrintBtn" type="button">הדפסת דף קשר</button><button class="soft-btn" id="albumCopyBtn" type="button">העתקה לתיקייה</button><button class="primary-btn" id="albumDownloadBtn" type="button">הורדת תמונות</button><button class="icon-btn" id="albumCloseBtn" type="button" aria-label="חזרה לגלריה">×</button></div></header>
+        <div class="album-grid" id="albumGrid"></div>
       </section>
       <button class="scrim" id="scrim" type="button" aria-label="סגור סרגלים" hidden></button>
     </main>
@@ -245,6 +250,8 @@
     </section>
 
     <input id="filePicker" type="file" accept="image/*" multiple hidden>
+    <input id="albumFolderPicker" type="file" webkitdirectory multiple hidden>
+    <input id="selectionFilePicker" type="file" accept=".json,application/json" hidden>
     <script src="./app.js" type="module"></script>
   </body>
 </html>
