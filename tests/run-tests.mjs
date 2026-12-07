@@ -76,6 +76,9 @@ for (const feature of ["albumPreviewDialog", "reorderAlbumImage", "albumGroups",
 if (!app.includes("state.albumChecked.clear()") || !app.includes("selected.size")) {
   throw new Error("Album actions must operate on the checked images");
 }
+if (!/\.album-preview-dialog:not\(\[open\]\)\s*\{[\s\S]*?display:\s*none/.test(await readFile("styles.css", "utf8"))) {
+  throw new Error("Album preview dialog must stay hidden until opened");
+}
 
 const packageJson = JSON.parse(await readFile("package.json", "utf8"));
 const packageLock = JSON.parse(await readFile("package-lock.json", "utf8"));
