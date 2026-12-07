@@ -64,6 +64,15 @@ if (!app.includes(".mode-normal .print-cell { width: 100%; height: 100%; }")) {
 if (!app.includes("image.decode")) {
   throw new Error("Print output must wait for images before printing");
 }
+if (!html.includes('id="favoriteBtn"') || !html.includes('class="favorite-tool-btn"')) {
+  throw new Error("Favorite action must be placed in the toolbar");
+}
+for (const feature of ["albumSelectAllBtn", "albumSelectNoneBtn", "albumRemoveBtn", "checkedAlbumImages()", "writeImagesToDirectory"]) {
+  if (!app.includes(feature)) throw new Error(`Missing album selection feature: ${feature}`);
+}
+if (!app.includes("state.albumChecked.clear()") || !app.includes("selected.size")) {
+  throw new Error("Album actions must operate on the checked images");
+}
 
 const packageJson = JSON.parse(await readFile("package.json", "utf8"));
 const packageLock = JSON.parse(await readFile("package-lock.json", "utf8"));

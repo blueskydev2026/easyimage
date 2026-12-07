@@ -27,7 +27,7 @@ const els = {
   openFolderBtn: document.querySelector("#openFolderBtn"),
   slideshowBtn: document.querySelector("#slideshowBtn"),
   albumBtn: document.querySelector("#albumBtn"), albumCount: document.querySelector("#albumCount"), albumScreen: document.querySelector("#albumScreen"), albumGrid: document.querySelector("#albumGrid"), albumSummary: document.querySelector("#albumSummary"), albumCloseBtn: document.querySelector("#albumCloseBtn"), albumDownloadBtn: document.querySelector("#albumDownloadBtn"), albumCopyBtn: document.querySelector("#albumCopyBtn"), albumPrintBtn: document.querySelector("#albumPrintBtn"), albumListBtn: document.querySelector("#albumListBtn"), albumFolderPicker: document.querySelector("#albumFolderPicker"),
-  albumExportSelectionBtn: document.querySelector("#albumExportSelectionBtn"), albumImportSelectionBtn: document.querySelector("#albumImportSelectionBtn"), selectionFilePicker: document.querySelector("#selectionFilePicker"),
+  albumSelectAllBtn: document.querySelector("#albumSelectAllBtn"), albumSelectNoneBtn: document.querySelector("#albumSelectNoneBtn"), albumRemoveBtn: document.querySelector("#albumRemoveBtn"), albumExportSelectionBtn: document.querySelector("#albumExportSelectionBtn"), albumImportSelectionBtn: document.querySelector("#albumImportSelectionBtn"), selectionFilePicker: document.querySelector("#selectionFilePicker"),
   installBtn: document.querySelector("#installBtn"),
   emptyOpenFilesBtn: document.querySelector("#emptyOpenFilesBtn"),
   emptyOpenFolderBtn: document.querySelector("#emptyOpenFolderBtn"),
@@ -95,7 +95,7 @@ const els = {
 
 const imageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "image/svg+xml"]);
 let deferredInstallPrompt = null;
-const appVersion = "2.0.16";
+const appVersion = "2.0.17";
 const minZoom = 0.25;
 const maxZoom = 4;
 const slideshowEffects = ["fade", "slide-left", "slide-right", "zoom", "flip"];
@@ -197,7 +197,10 @@ function renderAlbum() {
   images.forEach(image=>{ const key=imageKey(image); const card=document.createElement("article"); card.className="album-card"; const check=document.createElement("input"); check.type="checkbox"; check.checked=state.albumChecked.has(key); check.setAttribute("aria-label",`בחר ${image.name} לפעולה`); check.addEventListener("change",()=>{check.checked?state.albumChecked.add(key):state.albumChecked.delete(key);updateAlbumSummary();}); const img=document.createElement("img"); img.src=image.url; img.alt=image.name; const name=document.createElement("span"); name.textContent=image.name; card.append(check,img,name); els.albumGrid.append(card); }); updateAlbumSummary();
 }
 function checkedAlbumImages(){return favoriteImages().filter(i=>state.albumChecked.has(imageKey(i)));}
-function updateAlbumSummary(){const count=checkedAlbumImages().length;els.albumSummary.textContent=`${count} נבחרו לפעולה מתוך ${favoriteImages().length} תמונות באלבום`;}
+function updateAlbumSummary(){const count=checkedAlbumImages().length;const total=favoriteImages().length;els.albumSummary.textContent=`${count} נבחרו לפעולה מתוך ${total} תמונות באלבום`;[els.albumRemoveBtn,els.albumCopyBtn,els.albumDownloadBtn].forEach(button=>{button.disabled=count===0;});}
+function selectAllAlbumImages(){favoriteImages().forEach(image=>state.albumChecked.add(imageKey(image)));renderAlbum();}
+function selectNoAlbumImages(){state.albumChecked.clear();renderAlbum();}
+function removeCheckedAlbumImages(){const selected=new Set(checkedAlbumImages().map(imageKey));if(!selected.size)return setStatus("סמנו תמונות להסרה");state.favorites=new Set([...state.favorites].filter(key=>!selected.has(key)));state.albumChecked.clear();saveFavorites();setStatus(`הוסרו ${selected.size} תמונות מהאלבום`);}
 
 function updatePanels() {
   const anyOpen = els.detailsPanel.classList.contains("open") || els.filmstrip.classList.contains("open");
@@ -601,8 +604,9 @@ async function downloadActive() {
 
 function favoriteImages() { return state.images.filter(isFavorite); }
 function exportFavoriteList() { const rows=favoriteImages().map(i=>i.file.webkitRelativePath||i.name); saveBlob(new Blob(["\ufeff"+rows.join("\r\n")],{type:"text/csv;charset=utf-8"}),"album-selection.csv"); }
-async function downloadFavorites() { const images=favoriteImages(); if(!images.length)return setStatus("פתחו את התיקייה עם התמונות שנבחרו"); if(images.length===1){saveBlob(images[0].file,images[0].name);return;} if("showDirectoryPicker" in window){try{const dir=await showDirectoryPicker({mode:"readwrite"});for(const image of images){const h=await dir.getFileHandle(image.name,{create:true});const w=await h.createWritable();await w.write(image.file);await w.close();}setStatus(`${images.length} תמונות הועתקו לתיקייה`);return;}catch(e){if(e.name==="AbortError")return;}} images.forEach((image,n)=>setTimeout(()=>saveBlob(image.file,image.name),n*250));setStatus(`מתחילה הורדה של ${images.length} תמונות`); }
-async function copyFavoritesToPickedFolder(){els.albumFolderPicker.value="";setStatus("העתקה לתיקייה אינה נתמכת בבחירת תיקייה זו. בחרו הורדת תמונות והיעד ייבחר בחלון מערכת.");}
+async function writeImagesToDirectory(images,dir){for(const image of images){const fileName=await uniqueFileName(dir,image.name);const handle=await dir.getFileHandle(fileName,{create:true});const writable=await handle.createWritable();await writable.write(image.file);await writable.close();}}
+async function downloadFavorites() { const images=checkedAlbumImages(); if(!images.length)return setStatus("סמנו תמונות להורדה"); if(images.length===1){saveBlob(images[0].file,images[0].name);return;} if("showDirectoryPicker" in window){try{const dir=await showDirectoryPicker({mode:"readwrite"});await writeImagesToDirectory(images,dir);setStatus(`${images.length} תמונות נכתבו לתיקייה`);return;}catch(e){if(e.name==="AbortError")return;}} images.forEach((image,n)=>setTimeout(()=>saveBlob(image.file,image.name),n*250));setStatus(`מתחילה הורדה של ${images.length} תמונות`); }
+async function copyFavoritesToPickedFolder(){const images=checkedAlbumImages();if(!images.length)return setStatus("סמנו תמונות להעתקה");if(!("showDirectoryPicker" in window))return setStatus("הדפדפן אינו תומך בבחירת תיקיית יעד");try{const dir=await showDirectoryPicker({mode:"readwrite"});await writeImagesToDirectory(images,dir);setStatus(`${images.length} תמונות הועתקו לתיקייה`);}catch(e){if(e.name!=="AbortError")setStatus("לא ניתן לכתוב לתיקייה שנבחרה");}}
 async function printFavorites(){const images=favoriteImages();if(!images.length)return setStatus("פתחו את התיקייה עם התמונות שנבחרו");const sources=await Promise.all(images.map(i=>new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>resolve({src:reader.result,name:i.name});reader.onerror=()=>resolve(null);reader.readAsDataURL(i.file)})));const w=window.open("","_blank");if(!w)return setStatus("אפשרו חלונות קופצים כדי להדפיס");w.document.write(`<html dir="rtl"><meta charset="utf-8"><title>בחירה לאלבום</title><style>body{font-family:Arial;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}figure{margin:0;break-inside:avoid}img{width:100%;height:180px;object-fit:contain}figcaption{font-size:12px}</style>${sources.filter(Boolean).map(x=>`<figure><img src="${x.src}"><figcaption>${escapeHtml(x.name)}</figcaption></figure>`).join("")}<script>onload=()=>print()<\/script></html>`);w.document.close();}
 
 function saveBlob(blob, name) {
@@ -1144,7 +1148,7 @@ function bindEvents() {
   els.emptyOpenFolderBtn.addEventListener("click", openFolder);
   els.slideshowBtn.addEventListener("click", openSlideshowSettings);
   els.albumBtn.addEventListener("click", openAlbum); els.albumCloseBtn.addEventListener("click", closeAlbum);
-  els.albumDownloadBtn.addEventListener("click", downloadFavorites); els.albumCopyBtn.addEventListener("click",()=>els.albumFolderPicker.click());
+  els.albumDownloadBtn.addEventListener("click", downloadFavorites); els.albumCopyBtn.addEventListener("click",copyFavoritesToPickedFolder); els.albumSelectAllBtn.addEventListener("click",selectAllAlbumImages); els.albumSelectNoneBtn.addEventListener("click",selectNoAlbumImages); els.albumRemoveBtn.addEventListener("click",removeCheckedAlbumImages);
   els.albumFolderPicker.addEventListener("change", copyFavoritesToPickedFolder);
   els.albumExportSelectionBtn.addEventListener("click", exportSelectionFile);
   els.albumImportSelectionBtn.addEventListener("click", () => els.selectionFilePicker.click());
@@ -1203,7 +1207,7 @@ function bindEvents() {
 
   els.stage.addEventListener("pointerdown", (event) => {
     if (!activeImage()) return;
-    if (event.target.closest?.("#cropActions, #favoriteBtn, button, input")) return;
+    if (event.target.closest?.("#cropActions") || event.target.closest?.("#favoriteBtn") || event.target.closest?.("button, input")) return;
     if (!state.cropMode) {
       if (event.button !== 0) return;
       event.preventDefault();
