@@ -1,6 +1,6 @@
 const state = {
   images: [],
-  favorites: new Set(JSON.parse(localStorage.getItem("easyimage-favorites") || "[]")),
+  favorites: new Set(JSON.parse(localStorage.getItem("easyimage-favorites") || "[]")), albumChecked: new Set(),
   index: -1,
   rotation: 0,
   zoom: 1,
@@ -194,8 +194,10 @@ function openAlbum() { els.albumScreen.hidden=false; document.querySelector(".wo
 function closeAlbum() { els.albumScreen.hidden=true; document.querySelector(".workspace").hidden=false; document.querySelector(".topbar").hidden=false; }
 function renderAlbum() {
   if (!els.albumGrid) return; const images=state.images.filter(isFavorite); els.albumSummary.textContent=`${state.favorites.size} נבחרו · ${images.length} בתיקייה הפתוחה`; els.albumGrid.replaceChildren();
-  images.forEach(image=>{ const card=document.createElement("article"); card.className="album-card"; const img=document.createElement("img"); img.src=image.url; img.alt=image.name; const name=document.createElement("span"); name.textContent=image.name; const remove=document.createElement("button"); remove.textContent="הסר"; remove.addEventListener("click",()=>toggleFavorite(image)); card.append(img,name,remove); els.albumGrid.append(card); });
+  images.forEach(image=>{ const key=imageKey(image); const card=document.createElement("article"); card.className="album-card"; const check=document.createElement("input"); check.type="checkbox"; check.checked=state.albumChecked.has(key); check.setAttribute("aria-label",`בחר ${image.name} לפעולה`); check.addEventListener("change",()=>{check.checked?state.albumChecked.add(key):state.albumChecked.delete(key);updateAlbumSummary();}); const img=document.createElement("img"); img.src=image.url; img.alt=image.name; const name=document.createElement("span"); name.textContent=image.name; card.append(check,img,name); els.albumGrid.append(card); }); updateAlbumSummary();
 }
+function checkedAlbumImages(){return favoriteImages().filter(i=>state.albumChecked.has(imageKey(i)));}
+function updateAlbumSummary(){const count=checkedAlbumImages().length;els.albumSummary.textContent=`${count} נבחרו לפעולה מתוך ${favoriteImages().length} תמונות באלבום`;}
 
 function updatePanels() {
   const anyOpen = els.detailsPanel.classList.contains("open") || els.filmstrip.classList.contains("open");
@@ -1201,7 +1203,7 @@ function bindEvents() {
 
   els.stage.addEventListener("pointerdown", (event) => {
     if (!activeImage()) return;
-    if (event.target.closest?.("#cropActions")) return;
+    if (event.target.closest?.("#cropActions, #favoriteBtn, button, input")) return;
     if (!state.cropMode) {
       if (event.button !== 0) return;
       event.preventDefault();
