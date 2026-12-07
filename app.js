@@ -94,7 +94,7 @@ const els = {
 
 const imageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "image/svg+xml"]);
 let deferredInstallPrompt = null;
-const appVersion = "2.0.15";
+const appVersion = "2.0.16";
 const minZoom = 0.25;
 const maxZoom = 4;
 const slideshowEffects = ["fade", "slide-left", "slide-right", "zoom", "flip"];
@@ -272,6 +272,7 @@ function renderThumbs() {
 }
 
 function renderViewer() {
+  renderFavoriteControls();
   const image = activeImage();
   els.stage.classList.toggle("has-image", Boolean(image));
   els.imageCounter.textContent = image ? `${state.index + 1} / ${state.images.length}` : "0 / 0";
